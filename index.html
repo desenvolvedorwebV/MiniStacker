@@ -1,0 +1,216 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Mini Stacker</title>
+<style>
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    background: #222;
+    color: white;
+    font-family: Arial, sans-serif;
+    padding: 10px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-columns: repeat(10, 1fr);
+    grid-template-rows: repeat(15, 40px);
+    gap: 3px;
+    width: 100%;
+    max-width: 400px;
+    position: relative;
+    margin-bottom: 20px;
+  }
+
+  .cell {
+    background: #555;
+    border: 1px solid #333;
+  }
+
+  .block {
+    position: absolute;
+    width: calc(10% - 3px);
+    height: calc(40px - 3px);
+    background: orange;
+    transition: left 0.2s, top 0.3s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  .fixed {
+    background: green;
+  }
+
+  .buttons {
+    display: flex;
+    gap: 15px;
+    width: 100%;
+    max-width: 400px;
+  }
+
+  button {
+    flex: 1;
+    padding: 15px;
+    font-size: 1.2rem;
+    border: none;
+    border-radius: 8px;
+    background: #007bff;
+    color: white;
+    cursor: pointer;
+  }
+
+  button:active {
+    background: #0056b3;
+  }
+</style>
+</head>
+<body>
+
+<div class="grid" id="grid"></div>
+<div class="buttons">
+  <button id="btnFix">Fixar</button>
+  <button id="btnReset">Resetar</button>
+</div>
+
+<script>
+const rows = 15;
+const cols = 10;
+const grid = document.getElementById('grid');
+let currentRow = rows - 1;
+let movingBlocks = [];
+let allBlocks = [];
+let moveInterval;
+let direction = 1;
+let maxBlocks = 4; // blocos iniciais por linha
+
+// criar células de fundo
+for (let y = 0; y < rows; y++) {
+  for (let x = 0; x < cols; x++) {
+    const cell = document.createElement('div');
+    cell.classList.add('cell');
+    grid.appendChild(cell);
+  }
+}
+
+// calcular velocidade baseada na linha atual
+function getSpeed() {
+  const minSpeed = 100;
+  const maxSpeed = 400;
+  return maxSpeed - ((rows - currentRow - 1) * ((maxSpeed - minSpeed) / (rows - 1)));
+}
+
+// iniciar linha em movimento
+function startMoving() {
+  movingBlocks = [];
+  if(maxBlocks <= 0) {
+    alert("Fim de jogo! Todos os blocos perdidos.");
+    resetGame();
+    return;
+  }
+  let startX = 0;
+  for (let i = 0; i < maxBlocks; i++) {
+    const block = document.createElement('div');
+    block.classList.add('block');
+    block.style.left = `${(startX + i) * 10}%`;
+    block.style.top = `${(currentRow-1)*43}px`; // começar levemente acima da linha
+    movingBlocks.push(block);
+    grid.appendChild(block);
+
+    // animação de queda suave
+    setTimeout(() => {
+      block.style.top = `${currentRow*43}px`;
+    }, 50);
+  }
+  direction = 1;
+
+  if(moveInterval) clearInterval(moveInterval);
+  moveInterval = setInterval(moveBlocks, getSpeed());
+}
+
+// mover blocos
+function moveBlocks() {
+  let leftMost = parseInt(movingBlocks[0].style.left) / 10;
+  let rightMost = parseInt(movingBlocks[movingBlocks.length -1].style.left) / 10;
+
+  if ((rightMost >= cols -1 && direction === 1) || (leftMost <= 0 && direction === -1)) {
+    direction *= -1;
+  }
+
+  movingBlocks.forEach(block => {
+    let x = parseInt(block.style.left) / 10 + direction;
+    block.style.left = `${x * 10}%`;
+  });
+}
+
+// fixar blocos
+function fixBlocks() {
+  clearInterval(moveInterval);
+
+  let correctBlocks = 0;
+  movingBlocks.forEach(block => {
+    let x = parseInt(block.style.left) / 10;
+    let aligned = true;
+
+    if(currentRow < rows -1) {
+      aligned = allBlocks.some(b => b.row === currentRow +1 && b.col === x);
+    }
+
+    if(!aligned) {
+      block.style.background = 'red';
+      setTimeout(() => {
+        if(grid.contains(block)) grid.removeChild(block);
+      }, 500);
+    } else {
+      block.classList.remove('block');
+      block.classList.add('block','fixed');
+      allBlocks.push({element: block, row: currentRow, col: x});
+      correctBlocks++;
+    }
+  });
+
+  maxBlocks = correctBlocks; // próximo turno: menos blocos se houve erro
+  if(maxBlocks <= 0) {
+    alert("Fim de jogo! Todos os blocos perdidos.");
+    resetGame();
+    return;
+  }
+
+  currentRow--;
+  if(currentRow < 0) {
+    alert("Você venceu!");
+    resetGame();
+  } else {
+    startMoving();
+  }
+}
+
+// reset completo
+function resetGame() {
+  clearInterval(moveInterval);
+  movingBlocks.forEach(block => {
+    if(grid.contains(block)) grid.removeChild(block);
+  });
+  allBlocks.forEach(b => {
+    if(grid.contains(b.element)) grid.removeChild(b.element);
+  });
+  movingBlocks = [];
+  allBlocks = [];
+  currentRow = rows - 1;
+  maxBlocks = 4;
+  startMoving();
+}
+
+document.getElementById('btnFix').addEventListener('click', fixBlocks);
+document.getElementById('btnReset').addEventListener('click', resetGame);
+
+startMoving();
+</script>
+
+</body>
+</html>
